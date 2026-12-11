@@ -137,7 +137,8 @@
     var data = Object.fromEntries(new FormData(form));
     data._subject = 'New brief from saebaan.co.uk' + (data.company ? ' - ' + data.company : '');
     data._replyto = data.email; data._template = 'table';
-    fetch(ENDPOINT, { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' } })
+    var ac = new AbortController(); setTimeout(function(){ ac.abort(); }, 12000);
+    fetch(ENDPOINT, { method: 'POST', body: JSON.stringify(data), signal: ac.signal, headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' } })
       .then(function(r){ return r.json().then(function(j){ return { ok: r.ok && String(j.success) === 'true' }; }); })
       .then(function(r){
         if (r.ok) { form.reset(); status.textContent = "Thanks - your brief is in. We\u2019ll reply within a couple of days."; status.className = 'form-status ok show'; }
