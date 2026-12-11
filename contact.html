@@ -126,15 +126,19 @@
   document.querySelectorAll('.reveal').forEach(function(el){ io.observe(el); });
 </script>
 <script>
-  // Replace ENDPOINT with your Formspree form id (https://formspree.io) or a serverless URL.
-  var ENDPOINT = "https://formspree.io/f/REPLACE_ME";
+  // FormSubmit forwards each brief to hello@saebaan.co.uk (no account; activated once from that inbox).
+  var ENDPOINT = "https://formsubmit.co/ajax/0bf50df554a9e2e8f7980d797f631617";
   var form = document.getElementById('contact-form');
   var status = document.getElementById('form-status');
   form.addEventListener('submit', function(e){
     e.preventDefault();
     status.className = 'form-status'; 
     var btn = form.querySelector('button[type=submit]'); btn.disabled = true; btn.style.opacity = .7;
-    fetch(ENDPOINT, { method: 'POST', body: new FormData(form), headers: { 'Accept': 'application/json' } })
+    var data = Object.fromEntries(new FormData(form));
+    data._subject = 'New brief from saebaan.co.uk' + (data.company ? ' - ' + data.company : '');
+    data._replyto = data.email; data._template = 'table';
+    fetch(ENDPOINT, { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' } })
+      .then(function(r){ return r.json().then(function(j){ return { ok: r.ok && String(j.success) === 'true' }; }); })
       .then(function(r){
         if (r.ok) { form.reset(); status.textContent = "Thanks - your brief is in. We\u2019ll reply within a couple of days."; status.className = 'form-status ok show'; }
         else { throw new Error('bad'); }
