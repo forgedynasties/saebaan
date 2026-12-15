@@ -60,6 +60,8 @@ a{color:inherit;text-decoration:none}
 .cap h1 .word.out{opacity:0;filter:blur(6px)}
 .scroll{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);z-index:2}
 .scroll span{display:block;width:1px;height:38px;margin:8px auto 0;background:var(--pink);animation:drip 2.2s ease-in-out infinite}
+.shake{display:none;margin:14px auto 0;padding:7px 12px;border:1px solid color-mix(in srgb,var(--pink) 40%,transparent);border-radius:99px;background:none;color:var(--pink);pointer-events:auto;cursor:pointer;transition:opacity .5s}
+.shake.on{display:inline-block}.shake.gone{opacity:0;pointer-events:none}
 @keyframes drip{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
 
 /* ── below the hero: same dark, dotted world ── */
@@ -168,6 +170,7 @@ a{color:inherit;text-decoration:none}
   <div class="cap">
     <h1>We build <span class="word serif" id="word">products</span><br><span class="serif">for ambitious teams.</span></h1>
     <p>A two-person product studio. Design and engineering, no hand-offs.</p>
+    <button class="shake mono" id="shake" type="button">Shake your phone</button>
   </div>
   <a class="scroll mono" href="#studio">Enter<span></span></a>
 </section>
@@ -342,6 +345,40 @@ window.__logoSymbol = document.getElementById("full").outerHTML;
   if (window.__logoSymbol) window.__onLogo();
   addEventListener("pointermove", e => { const r = cv.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; });
   addEventListener("pointerleave", () => { mouse.x = mouse.y = -1e4; });
+  /* shake the phone: dots get thrown the way the phone moved, then spring back into shape */
+  const hint = document.getElementById("shake");
+  if (!reduce && "DeviceMotionEvent" in window && matchMedia("(pointer: coarse)").matches) {
+    let last = 0, prev = null, shook = false;
+    const kick = (sx, sy, m) => {
+      const k = Math.min(m, 40) * .9;
+      for (const d of dots) { const a = Math.random() * 6.283, r = k * (.4 + Math.random());
+        d.vx += Math.cos(a) * r + sx * k * .5; d.vy += Math.sin(a) * r + sy * k * .5; }
+      if (!shook) { shook = true; hint.classList.add("gone"); }
+    };
+    const onMotion = e => {
+      const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
+      hint.classList.add("on");
+      if (prev) {
+        const dx = g.x - prev.x, dy = g.y - prev.y, dz = (g.z || 0) - (prev.z || 0), m = Math.hypot(dx, dy, dz), now = performance.now();
+        if (m > 9 && now - last > 90 && cv.getBoundingClientRect().bottom > 0) {
+          last = now;
+          /* device axes to screen axes, whichever way the phone is held */
+          const ang = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * Math.PI / 180;
+          const ux = dx / m, uy = -dy / m, c = Math.cos(ang), sn = Math.sin(ang);
+          kick(ux * c + uy * sn, -ux * sn + uy * c, m);
+        }
+      }
+      prev = { x: g.x, y: g.y, z: g.z };
+    };
+    const start = () => addEventListener("devicemotion", onMotion);
+    if (typeof DeviceMotionEvent.requestPermission === "function") {
+      /* iPhone: motion needs a tap first */
+      hint.textContent = "Tap, then shake your phone"; hint.classList.add("on");
+      hint.addEventListener("click", () => DeviceMotionEvent.requestPermission().then(r => {
+        if (r === "granted") { start(); hint.textContent = "Now shake it"; } else hint.classList.add("gone");
+      }).catch(() => hint.classList.add("gone")));
+    } else start();
+  }
   addEventListener("resize", () => { clearTimeout(window.__rs); window.__rs = setTimeout(layout, 150); });
   layout();
   if (reduce) { dots.forEach(d => { d.x = d.tx; d.y = d.ty; d.a = d.ta; }); }
