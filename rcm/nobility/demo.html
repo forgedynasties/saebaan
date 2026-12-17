@@ -1,0 +1,113 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Working demos for Nobility RCM | Saebaan</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600&family=Fraunces:ital,wght@1,400;0,400&display=swap" rel="stylesheet"><link rel="stylesheet" href="../style.css"></head><body>
+<header class="top"><div class="wrap"><b>Saebaan for Nobility RCM</b><nav><a href="index.html">Report</a><a href="https://saebaan.co.uk">saebaan.co.uk</a></nav></div></header>
+<main class="wrap"><h1>Three tools your team could <span class="serif">try today</span></h1>
+<p class="lead">Every patient, client, payer and amount here is made up. The demos run on simple rules in your browser, so nothing you type leaves this page. A live version would use an AI model to read real records, inside your own systems.</p>
+<div class="tabs" role="tablist"><button role="tab" data-p="check" aria-selected="true">1. Pre-submission check</button><button role="tab" data-p="denials" aria-selected="false">2. Denial desk</button><button role="tab" data-p="ask" aria-selected="false">3. Client answers</button></div>
+
+<div class="pane" id="check"><h2>Is this skin substitute request ready to send?</h2><p class="mut">Reads the wound note against the documentation list in CMS's WISeR guide (version 7.0, July 2026). Edit the note and watch the result change.</p>
+<div class="two"><div><label class="sm" for="case">Sample request</label><select id="case"></select><p class="sm mut" id="meta" style="margin:10px 0"></p><label class="sm" for="note">Clinical note (editable)</label><textarea class="note-in" id="note"></textarea></div>
+<div class="card"><div class="row" style="justify-content:space-between"><h3 id="verdict"></h3><span class="tag" id="vtag"></span></div><div id="checks"></div><div class="row" style="margin-top:14px"><button class="btn" id="mkq">Write the query to the provider</button></div><div id="query" hidden style="margin-top:14px"><div class="letter" id="qtext"></div><button class="mini" id="qcopy" style="margin-top:8px">Copy</button></div></div></div>
+<p class="sm mut" style="margin-top:16px">This sample covers the main items in the guide, not every one. It checks whether something is written down. It doesn't judge medical necessity, and a person decides what gets sent.</p></div>
+
+<div class="pane" id="denials" hidden><h2>What should the team work first?</h2><p class="mut">Ranks each denial by amount, chance of recovery and days left, then drafts the next step. The recovery chances are sample numbers. A live version would learn them from your own history.</p>
+<div class="two"><div class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h3 style="margin:0" id="dsum"></h3><select id="dsort" aria-label="Sort by" style="width:auto"><option value="p">Best first</option><option value="amt">Largest amount</option><option value="days">Deadline soonest</option></select></div><div id="dlist"></div></div>
+<div><div class="card" id="dpat" style="margin-bottom:16px"></div><div class="card" id="dview"></div></div></div></div>
+
+<div class="pane" id="ask" hidden><h2>Answers a client can check</h2><p class="mut">A practice manager asks about their own account. Each answer comes from the figures and shows the rows behind it. If the data can't answer it, the question goes to the account lead.</p>
+<div class="two"><div class="card"><div class="chat" id="chat" aria-live="polite"></div><div class="chips" id="chips"></div><form class="row" id="af" style="flex-wrap:nowrap"><input type="text" id="aq" placeholder="Ask about this account" aria-label="Question"><button class="btn">Ask</button></form></div>
+<div class="card"><h3>Sample data: Lakeview Wound & Vascular</h3><p class="sm mut">Collections by payer, in dollars</p><div class="scroll"><table id="dt"></table></div></div></div></div>
+</main><footer class="wrap" style="margin-top:40px">Made by Saebaan for a conversation with Nobility RCM. Not affiliated with or endorsed by Nobility RCM or CMS.</footer>
+<script src="../common.js"></script><script>
+// ── 1. pre-submission check ──
+const CASES=[
+{n:'Foot ulcer, Texas (two gaps)',st:'TX',dx:'E11.621',kind:'DFU',t:`64-year-old with type 2 diabetes. HbA1c 7.4% last month, on metformin, managed by primary care.
+
+Plantar ulcer, right midfoot, full thickness, present 9 weeks. Baseline 5 Oct: 3.2 x 2.4 cm, 7.7 sq cm. Today: 3.1 x 2.4 cm, 7.4 sq cm. Clean granular base. No necrotic tissue or exudate. No tendon or bone exposed. ABI right 0.92.
+
+Standard care for 6 weeks: weekly sharp debridement, moist dressings and total contact cast for offloading. Patient compliant. No meaningful change in size.
+
+No signs of infection. X-ray negative for osteomyelitis.
+
+Plan: apply amniotic membrane allograft, product SampleGraft.`},
+{n:'Venous leg ulcer, Ohio (several gaps)',st:'OH',dx:'I83.012',kind:'VLU',t:`71-year-old with varicose veins and a venous ulcer of the right calf, present for 5 months.
+
+Today: 4.0 x 3.0 cm, 12.0 sq cm, full thickness, clean granular base, no necrotic tissue. Pulses palpable.
+
+Compression wraps used. Wound not improving.
+
+No signs of infection. Never smoked.
+
+Plan: skin substitute, 4 applications over 12 weeks.`},
+{n:'Foot ulcer, Oklahoma (not ready)',st:'OK',dx:'E11.621',kind:'DFU',t:`58-year-old with type 2 diabetes, HbA1c 11.2%.
+
+Ulcer on left heel, full thickness, present 3 weeks. Baseline: 1.0 x 0.8 cm, 0.8 sq cm. Today: 0.8 sq cm. Clean granular base, no necrotic tissue. ABI left 0.55.
+
+Standard care for 3 weeks with dressings and an offloading boot.
+
+Active cellulitis around the wound, started antibiotics today. Smoker, 10 a day, cessation counseling given.
+
+Plan: apply product SampleGraft, 6 applications over 12 weeks.`},
+{n:'Foot ulcer, Arizona (different rule)',st:'AZ',dx:'E11.621',kind:'DFU',t:`67-year-old with type 2 diabetes, HbA1c 7.1%, managed by endocrinology.
+
+Plantar ulcer, left forefoot, full thickness, present 10 weeks. Baseline 5.1 sq cm. Today: 5.0 sq cm. Clean granular base, no necrotic tissue. ABI left 1.01.
+
+Standard care for 7 weeks with debridement and offloading shoe. Patient compliant. No change in size.
+
+No signs of infection. Never smoked.
+
+Plan: product SampleGraft, 5 applications over 12 weeks.`}];
+const f=(t,re)=>{const m=t.match(re);return m&&m[0].trim()};
+function run(c,t){const R=[],add=(l,st,ev,ask)=>R.push({l,st,ev,ask});
+ const areas=[...t.matchAll(/(\d+(?:\.\d+)?)\s*sq\s*cm/gi)],base=f(t,/baseline[^.\n]*(?:\.\d[^.\n]*)*/i);
+ base&&/\d/.test(base)?add('Baseline size recorded','ok',base):add('Baseline size recorded','miss','','the wound size at baseline, before standard care began');
+ if(areas.length){const a=+areas.at(-1)[1];a>=1?add('Wound at least 1.0 sq cm','ok',areas.at(-1)[0]):add('Wound at least 1.0 sq cm','fail',areas.at(-1)[0]+' is under the minimum','')}else add('Wound at least 1.0 sq cm','miss','','the current wound size in sq cm');
+ let m=f(t,/clean[^.\n]*granular[^.\n]*/i);m?add('Clean granular base','ok',m):add('Clean granular base','miss','','the condition of the wound base');
+ const abi=t.match(/(?:ABI|ankle-brachial index)[^\d\n]{0,20}(\d\.\d+)/i),toe=t.match(/toe pressure[^\d\n]{0,12}(\d+)/i);
+ if(abi)+abi[1]>=.6?add('Circulation is adequate','ok',abi[0]):add('Circulation is adequate','fail',abi[0]+' is below 0.60','');else if(toe)+toe[1]>30?add('Circulation is adequate','ok',toe[0]+' mmHg'):add('Circulation is adequate','fail',toe[0]+' mmHg is not above 30','');else add('Circulation is adequate','miss','','a circulation test, such as ABI or toe pressure');
+ const care=t.match(/(?:standard|wound)\s*care[^.\n]{0,20}?(?:for\s*)?(\d+)\s*(weeks?|days?)/i);const min=c.kind==='DFU'?28:30;
+ if(care){const d=+care[1]*(/week/i.test(care[2])?7:1);(c.kind==='DFU'?d>min:d>=min)?add(c.kind==='DFU'?'More than 4 weeks of standard care':'At least 30 days of standard care','ok',care[0]):add(c.kind==='DFU'?'More than 4 weeks of standard care':'At least 30 days of standard care','fail',care[0]+' is too short','')}else add(c.kind==='DFU'?'More than 4 weeks of standard care':'At least 30 days of standard care','miss','','the standard care given, with how long it lasted');
+ m=f(t,/(?:patient (?:is |was )?|documented )(?:compliant|adherent|compliance)[^.\n]*/i);m&&!/not|non/i.test(m)?add('Patient followed the care plan','ok',m):add('Patient followed the care plan','miss','','whether the patient followed the care plan');
+ if(c.kind==='DFU'){m=f(t,/[^.\n]*(?:off-?loading|non-?weight|contact cast)[^.\n]*/i);m?add('Off-loading','ok',m):add('Off-loading','miss','','the off-loading used');m=f(t,/HbA1c[^.\n]*(?:\.\d[^.\n]*)?/i);const v=m&&+(m.match(/(\d+(?:\.\d+)?)\s*%/)||[])[1];m&&/managed|metformin|insulin|endocrin/i.test(m)?add('Diabetes being managed','ok',m):add('Diabetes being managed',v>9?'fail':'miss',m?m+': no management plan found':'','the medical management of the patient\'s diabetes')}
+ else{m=f(t,/[^.\n]*(?:\d+\s*mmHg|multi-?layer|pneumatic)[^.\n]*/i);m&&/compress|stocking|pneumatic|multi/i.test(m)?add('Compression type and strength','ok',m):add('Compression type and strength','miss',f(t,/compression[^.\n]*/i)?'Says "'+f(t,/compression[^.\n]*/i)+'", but not the type or pressure':'','the compression used, with its type or pressure, and whether it was worn')}
+ const act=f(t,/[^.\n]*(?:active (?:cellulitis|infection|osteomyelitis))[^.\n]*/i);m=f(t,/no (?:signs of |evidence of )?infection[^.\n]*/i);act?add('Infection ruled out or resolved','fail',act,''):m?add('Infection ruled out or resolved','ok',m):add('Infection ruled out or resolved','miss','','whether infection has been ruled out or treated');
+ m=f(t,/[^.\n]*(?:smok|tobacco)[^.\n]*/i);m?(/never|non-?smoker|ex-?smoker|former|counsel|cessation/i.test(m)?add('Smoking history','ok',m):add('Smoking history','miss',m+': no counseling noted','smoking cessation counseling')):add('Smoking history','miss','','the patient\'s smoking history, and counseling if they smoke');
+ m=f(t,/product\s+(?:name\s+)?[A-Z][\w-]+/);m?add('Product named','ok',m):add('Product named','miss','','the name of the skin substitute product');
+ const ap=t.match(/(\d+)\s*applications?[^.\n]*/i);ap?(+ap[1]<=10?add('Applications planned (10 at most in 12 weeks)','ok',ap[0]):add('Applications planned (10 at most in 12 weeks)','fail',ap[0]+' is over the limit','')):add('Applications planned (10 at most in 12 weeks)','miss','','the expected number of applications over 12 weeks');
+ return R}
+let cur=CASES[0],res=[];
+$('#case').innerHTML=CASES.map((c,i)=>`<option value="${i}">${c.n}</option>`).join('');
+function draw(){res=run(cur,$('#note').value);const az=cur.st==='AZ',bad=res.filter(r=>r.st==='fail'),miss=res.filter(r=>r.st==='miss');
+ $('#meta').textContent=`State: ${cur.st}. Diagnosis: ${cur.dx}. ${az?'Skin substitutes are not currently reviewed under WISeR in Arizona.':'Reviewed under WISeR: ask first, or face review before payment.'}`;
+ $('#verdict').textContent=az?'No WISeR request needed':bad.length?'Not ready: the record shows a problem':miss.length?`Nearly ready: ${miss.length} item${miss.length>1?'s':''} missing`:'Ready for a person to review and send';
+ const v=$('#vtag');v.className='tag '+(az||(!bad.length&&!miss.length)?'ok':bad.length?'bad':'warn');v.textContent=az?'Check other payer rules':`${res.filter(r=>r.st==='ok').length} of ${res.length} found`;
+ $('#checks').innerHTML=res.map(r=>`<div class="chk"><span><span class="tag ${{ok:'ok',miss:'warn',fail:'bad'}[r.st]}">${{ok:'Found',miss:'Missing',fail:'Problem'}[r.st]}</span></span><div><b>${esc(r.l)}</b>${r.ev?`<div class="ev">${r.st==='ok'?'<q>'+esc(r.ev)+'</q>':esc(r.ev)}</div>`:''}</div></div>`).join('');
+ $('#mkq').style.display=miss.some(x=>x.ask)&&!az?'':'none';$('#query').hidden=true}
+function load(i){cur=CASES[i];$('#note').value=cur.t;draw()}$('#case').onchange=e=>load(+e.target.value);$('#note').oninput=draw;load(0);
+$('#mkq').onclick=()=>{$('#qtext').textContent=`Hello,\n\nBefore we send the skin substitute request for this patient, could you confirm the following in the record if it applies?\n\n${res.filter(r=>r.ask).map((r,i)=>`${i+1}. Please document ${r.ask}.`).join('\n')}\n\nPlease only add what was done and observed. If something was not done, let us know and we will hold the request.\n\nThank you,\nBilling team`;$('#query').hidden=false};$('#qcopy').onclick=e=>copyText($('#qtext').textContent,e.target);
+// ── 2. denials ──
+const CARC={197:['Authorization missing','Find the authorization. If none was obtained, ask the payer about a retroactive request.'],16:['Information missing or wrong','Correct the claim and resubmit.'],50:['Not seen as medically necessary','Appeal with the chart evidence.'],29:['Filed too late','Look for proof of timely filing.'],97:['Bundled with another service','Check whether the services were separate, then correct or close.'],11:['Diagnosis does not fit the procedure','Send to a coder to compare the claim with the note.'],22:['Another payer should pay first','Confirm coverage order and bill the right payer.'],18:['Duplicate claim','Check the original claim, then close if it was paid.']};
+const D=[['D-1042','Lakeview Wound & Vascular','Payer B',197,4820,.7,9,'Authorization number is in the scheduling notes but not on the claim.'],['D-1057','Lakeview Wound & Vascular','Payer B',197,3960,.7,16,'Authorization approved 4 Nov. Number not sent with the claim.'],['D-1061','Cedar Interventional','Medicare',50,9150,.55,24,'Note records failed medical therapy and imaging findings. Neither was attached.'],['D-1063','Lakeview Wound & Vascular','Payer B',197,2740,.7,21,'Authorization on file. Number not sent with the claim.'],['D-1070','Hillside Pain Clinic','Payer A',16,610,.9,40,'Referring provider ID is missing.'],['D-1074','Hillside Pain Clinic','Payer C',11,1280,.6,12,'Diagnosis on the claim is for the neck. The note describes the lower back.'],['D-1079','Maple Pediatrics','Payer A',22,240,.75,55,'Second policy found on the eligibility response.'],['D-1083','Cedar Interventional','Payer C',97,1890,.3,30,'Both services took place in the same session.'],['D-1088','Maple Pediatrics','Payer C',18,180,.05,60,'Original claim was paid on 12 Nov.'],['D-1091','Hillside Pain Clinic','Payer A',29,920,.25,6,'Clearinghouse report shows the claim accepted inside the filing limit.']].map(([id,cl,py,c,amt,ch,days,ev])=>({id,cl,py,c,amt,ch,days,ev,p:amt*ch*(days<=14?1.5:days<=30?1.15:1),done:''}));
+let sel=D[0];
+function letter(d){const a=d.c===50,auth=d.c===197,late=d.c===29;if(a||auth||late)return`To: ${d.py}, Appeals\nClaim: ${d.id}   Billed: ${money(d.amt)}\n\nWe ask you to reconsider this claim, which was denied with reason code ${d.c}.\n\n${a?'The record shows that medical therapy was tried first and did not work, and that imaging supports the treatment given. We enclose the procedure note, imaging report and treatment history.':auth?'The service was authorized before it took place. The number was left off the claim. We enclose the approval and a corrected claim.\n\nAuthorization number: [add from file]':'The claim was received inside the filing limit. We enclose the clearinghouse acceptance report showing the date.\n\nAcceptance date: [add from report]'}\n\nPlease reprocess the claim. Contact us if you need anything else.\n\n[Name of reviewer]`;
+ return`Task for the billing team\nClaim: ${d.id}   Client: ${d.cl}\n\nWhat we found: ${d.ev}\nNext step: ${CARC[d.c][1]}`}
+function dd(){const k=$('#dsort').value,L=[...D].sort((a,b)=>k==='days'?a.days-b.days:b[k]-a[k]);$('#dsum').textContent=`${D.filter(d=>!d.done).length} open, ${money(D.filter(d=>!d.done).reduce((s,d)=>s+d.amt,0))}`;
+ $('#dlist').innerHTML=L.map((d,i)=>`<button class="wl ${d===sel?'on':''}" data-id="${d.id}"><span class="mut">${i+1}</span><span><b>${CARC[d.c][0]}</b><small>${esc(d.cl)}, ${d.py}</small></span><span style="text-align:right"><b>${money(d.amt)}</b><small style="${d.days<=14?'color:var(--red)':''}">${d.done||d.days+' days left'}</small></span></button>`).join('');
+ $$('.wl').forEach(b=>b.onclick=()=>{sel=D.find(d=>d.id===b.dataset.id);dd()});
+ const g=D.filter(d=>d.c===197&&d.cl.startsWith('Lakeview'));$('#dpat').innerHTML=`<span class="tag">Pattern found</span><h3 style="margin-top:10px">${g.length} denials have the same cause</h3><p class="sm">Lakeview's authorization numbers are on file, but they aren't reaching Payer B's claims. That's ${money(g.reduce((s,d)=>s+d.amt,0))} in this list. Fixing the claim setup would stop the next ones.</p>`;
+ $('#dview').innerHTML=`<div class="row" style="justify-content:space-between"><h3>${sel.id}: ${CARC[sel.c][0]}</h3><span class="tag ${sel.done?'ok':'warn'}">${sel.done||'Needs a decision'}</span></div><p class="sm"><b>In the file:</b> ${esc(sel.ev)}<br><b>Reason code ${sel.c}.</b> Sample recovery chance ${Math.round(sel.ch*100)}%.</p><div class="letter" contenteditable="true" role="textbox" aria-label="Draft">${esc(letter(sel))}</div><div class="row" style="margin-top:12px"><button class="btn" id="ok">Approve</button><button class="btn alt" id="no">Send back</button></div><p class="sm mut" style="margin:10px 0 0">The draft is editable. Nothing goes out without approval.</p>`;
+ $('#ok').onclick=()=>{sel.done='Approved';dd()};$('#no').onclick=()=>{sel.done='Sent back';dd()}}
+$('#dsort').onchange=dd;dd();
+// ── 3. client answers ──
+const M=['Aug','Sep','Oct','Nov'],P={Medicare:{c:[61200,63800,64100,62900],d:18},'Payer A':{c:[28400,27900,29300,28800],d:27},'Payer B':{c:[40100,41700,42300,23600],d:46},'Payer C':{c:[15800,16200,15100,15900],d:33}},AG={'0 to 30 days':71400,'31 to 60 days':38200,'61 to 90 days':21500,'Over 90 days':12900};
+const tot=i=>Object.values(P).reduce((s,p)=>s+p.c[i],0),tb=(h,r)=>`<table><tr>${h.map((x,i)=>`<th class="${i?'n':''}">${x}</th>`).join('')}</tr>${r.map(a=>`<tr>${a.map((x,i)=>`<td class="${i?'n':''}">${x}</td>`).join('')}</tr>`).join('')}</table>`;
+$('#dt').innerHTML=tb(['Payer',...M,'Days to pay'],[...Object.entries(P).map(([k,p])=>[k,...p.c.map(x=>x.toLocaleString('en-US')),p.d]),['<b>Total</b>',...M.map((_,i)=>'<b>'+tot(i).toLocaleString('en-US')+'</b>'),'']]).replace(/^<table>|<\/table>$/g,'');
+function ans(q){q=q.toLowerCase();
+ if(/why|drop|fell|down|lower|less/.test(q)){const ch=Object.entries(P).map(([k,p])=>[k,p.c[3]-p.c[2]]).sort((a,b)=>a[1]-b[1]);return`Collections fell by ${money(tot(2)-tot(3))} in November. Almost all of it is ${ch[0][0]}, down ${money(-ch[0][1])}. Three denied claims explain $11,520 of that: the authorization number was missing. We have the numbers and are sending those claims again. Your account lead is checking the rest.`+tb(['Payer','Oct','Nov','Change'],ch.map(([k,x])=>[k,money(P[k].c[2]),money(P[k].c[3]),(x<0?'-':'+')+money(Math.abs(x))]))}
+ if(/90|aging|ageing|old|stuck|outstanding|\bar\b|owed/.test(q)){const t=Object.values(AG).reduce((a,b)=>a+b);return`${money(AG['Over 90 days'])} is over 90 days old. That's ${Math.round(AG['Over 90 days']/t*100)}% of the ${money(t)} outstanding.`+tb(['Age','Amount'],Object.entries(AG).map(([k,v])=>[k,money(v)]))}
+ if(/slow|long|days|fast/.test(q)){const s=Object.entries(P).sort((a,b)=>b[1].d-a[1].d);return`${s[0][0]} is slowest, at ${s[0][1].d} days on average. ${s.at(-1)[0]} is quickest, at ${s.at(-1)[1].d}.`+tb(['Payer','Days to pay'],s.map(([k,p])=>[k,p.d]))}
+ if(/how much|total|collect|november|month/.test(q))return`You collected ${money(tot(3))} in November and ${money(tot(2))} in October.`+tb(['Month','Collected'],M.map((m,i)=>[m,money(tot(i))]));
+ return`I can't answer that from this account's data, so I won't guess. I've passed your question to your account lead.`}
+const box=$('#chat');bubble(box,'ai','Hello. Ask me anything about this account.');const ask=q=>{if(!q.trim())return;bubble(box,'me',esc(q));setTimeout(()=>bubble(box,'ai',ans(q)),350)};
+$('#chips').innerHTML=['Why did collections drop in November?','Which payer is slowest?','How much is over 90 days old?','Should I hire another nurse?'].map(x=>`<button type="button">${x}</button>`).join('');$$('#chips button').forEach(b=>b.onclick=()=>ask(b.textContent));$('#af').onsubmit=e=>{e.preventDefault();ask($('#aq').value);$('#aq').value=''};
+</script></body></html>
